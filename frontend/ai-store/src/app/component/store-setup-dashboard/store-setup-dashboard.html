@@ -1,0 +1,275 @@
+<div class="studio-shell">
+  <div class="ppt-shapes" aria-hidden="true">
+    <div class="shape triangle"></div>
+    <div class="shape ring-blue"></div>
+    <div class="shape arc-orange"></div>
+    <div class="shape corner-box"></div>
+    <div class="shape dot-blue"></div>
+    <div class="shape orange-disc"></div>
+    <div class="shape logo-small"></div>
+  </div>
+
+  <header class="studio-header">
+    <div>
+      <p class="eyebrow">Aisle Studio Labs</p>
+      <h1>Build your 3D Store showroom pipeline</h1>
+    </div>
+    <div class="status-pill" [class.complete]="renderStatus === 'success'">
+      {{ renderStatus === 'success' ? 'Preview Ready' : 'Save' }}
+    </div>
+  </header>
+
+  <section class="studio-layout">
+    <div class="left-stack">
+      <aside class="pipeline-rail">
+        <h2>Pipeline</h2>
+        <ol>
+          <li
+            *ngFor="let step of steps"
+            [class.active]="step.id === currentStep"
+            [class.complete]="isStepComplete(step.id)"
+            [class.locked]="!canOpenStep(step.id)"
+            (click)="goToStep(step.id)"
+          >
+            <span class="index">{{ isStepComplete(step.id) ? '✓' : step.id }}</span>
+            <div>
+              <h3>{{ step.title }}</h3>
+              <p>{{ step.subtitle }}</p>
+            </div>
+          </li>
+        </ol>
+      </aside>
+
+      <aside class="summary-panel">
+        <h2>Live Summary</h2>
+        <ul>
+          <li>
+            <span>Store</span><strong>{{ storeName || 'Not connected' }}</strong>
+          </li>
+          <li>
+            <span>Catalog</span><strong>{{ productCount || 0 }} products</strong>
+          </li>
+          <li>
+            <span>Brand Palette</span>
+            <strong>{{
+              brandStatus === 'success' ? brandAssets.palette.length + ' colors' : 'Pending'
+            }}</strong>
+          </li>
+          <li>
+            <span>Layout</span>
+            <strong>{{ selectedLayout?.title || 'Not generated' }}</strong>
+          </li>
+          <li>
+            <span>Render</span>
+            <strong>{{ renderStatus === 'success' ? 'Ready' : 'Not ready' }}</strong>
+          </li>
+        </ul>
+
+        <div class="next-tip">
+          <h3>Next Action</h3>
+          <p *ngIf="currentStep === 1">
+            Connect your store and let background jobs start automatically.
+          </p>
+          <p *ngIf="currentStep === 2">Wait for catalog readiness, then generate an AI layout.</p>
+          <p *ngIf="currentStep === 3">Render and inspect your immersive store scene.</p>
+        </div>
+      </aside>
+    </div>
+
+    <main class="step-canvas">
+      <article *ngIf="currentStep === 1" class="step-card">
+        <h2>Scan Website</h2>
+        <p>
+          Paste any product website URL and choose the number of items to load. The system will
+          analyze the page and generate product data.
+        </p>
+
+        <label for="shopify-url">URL</label>
+        <div class="input-row">
+          <input
+            id="shopify-url"
+            type="url"
+            placeholder="https://brand-name.com"
+            [(ngModel)]="shopUrl"
+          />
+          <button (click)="connectStore()" [disabled]="connectStatus === 'loading'">
+            {{ connectStatus === 'loading' ? 'Connecting...' : 'Verify & Connect' }}
+          </button>
+        </div>
+
+        <label for="product-sync-limit">Product Sync Limit</label>
+        <input
+          id="product-sync-limit"
+          type="number"
+          min="1"
+          max="250"
+          [(ngModel)]="productSyncLimit"
+        />
+
+        <p
+          class="inline-status"
+          [class.error]="connectStatus === 'error'"
+          [class.ok]="connectStatus === 'success'"
+        >
+          {{ connectMessage }}
+        </p>
+
+        <div class="brand-logo-preview">
+          <img src="/aisle-studio-labs.png" alt="AisleStudio Labs logo" />
+        </div>
+
+        <p class="inline-status ok" *ngIf="lastSyncedCount !== null && connectStatus === 'success'">
+          Synced product count: {{ lastSyncedCount }}
+        </p>
+      </article>
+
+      <article *ngIf="currentStep === 2" class="step-card">
+        <h2>AI Layout Generator</h2>
+        <p>Create floor concepts while product and brand jobs run in the background.</p>
+
+        <section class="grid-surface">
+          <div class="stats-row">
+            <div>
+              <p class="label">Products Job</p>
+              <strong>{{ productsStatus }}</strong>
+            </div>
+            <div>
+              <p class="label">Brand Job</p>
+              <strong>{{ brandStatus }}</strong>
+            </div>
+          </div>
+
+          <div class="chips">
+            <button
+              class="chip"
+              (click)="fetchProducts()"
+              [disabled]="productsStatus === 'loading'"
+            >
+              {{ productsStatus === 'loading' ? 'Products Loading...' : 'Retry Products' }}
+            </button>
+            <button
+              class="chip"
+              (click)="fetchBrandAssets()"
+              [disabled]="brandStatus === 'loading'"
+            >
+              {{ brandStatus === 'loading' ? 'Brand Loading...' : 'Retry Brand' }}
+            </button>
+          </div>
+
+          <p class="inline-status error" *ngIf="productsStatus !== 'success'">
+            Product data must be ready before layout generation.
+          </p>
+          <p class="inline-status" *ngIf="brandStatus !== 'success'">
+            Brand assets are optional and continue loading in background.
+          </p>
+        </section>
+
+        <div class="form-grid">
+          <label>
+            Intent Preset
+            <select [(ngModel)]="layoutIntent">
+              <option value="Premium Minimal">Premium Minimal</option>
+              <option value="High Conversion">High Conversion</option>
+              <option value="Story-led Showcase">Story-led Showcase</option>
+            </select>
+          </label>
+
+          <label>
+            Product Density: {{ layoutDensity }}
+            <input type="range" min="20" max="90" [(ngModel)]="layoutDensity" />
+          </label>
+
+          <label>
+            Aisle Spacing: {{ aisleSpacing }}
+            <input type="range" min="20" max="90" [(ngModel)]="aisleSpacing" />
+          </label>
+        </div>
+
+        <p class="control-note">
+          Intent Preset sets the layout strategy, Product Density controls how packed displays feel,
+          and Aisle Spacing adjusts how open the shopper pathway is.
+        </p>
+
+        <button
+          (click)="generateLayouts()"
+          [disabled]="layoutStatus === 'loading' || productsStatus !== 'success'"
+        >
+          {{ layoutStatus === 'loading' ? 'Generating Concepts...' : 'Generate 3 Layouts' }}
+        </button>
+
+        <section
+          class="rationale-panel"
+          *ngIf="rationaleStatus !== 'idle' || rationaleDecisions.length > 0"
+        >
+          <div class="rationale-header">
+            <h3>AI Decisions Applied</h3>
+            <span
+              class="rationale-pill"
+              [class.ok]="rationaleStatus === 'success'"
+              [class.error]="rationaleStatus === 'error'"
+            >
+              {{ rationaleStatus === 'loading' ? 'Analyzing...' : rationaleStatus }}
+            </span>
+          </div>
+
+          <p class="rationale-summary" *ngIf="rationaleSummary">{{ rationaleSummary }}</p>
+          <p class="inline-status error" *ngIf="rationaleStatus === 'error'">
+            {{ rationaleErrorMessage }}
+          </p>
+
+          <div class="rationale-list" *ngIf="rationaleDecisions.length > 0">
+            <article class="rationale-item" *ngFor="let decision of rationaleDecisions">
+              <h4>{{ decision.title }}</h4>
+              <p>{{ decision.reason }}</p>
+              <div class="rationale-metrics">
+                <span>{{ decision.metricLabel }}: {{ decision.metricValue }}</span>
+                <span>Confidence: {{ (decision.confidence * 100).toFixed(0) }}%</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <div *ngIf="layoutStatus === 'success'" class="layout-cards">
+          <button
+            *ngFor="let layout of layoutOptions"
+            class="layout-card"
+            [class.selected]="layout.id === selectedLayoutId"
+            (click)="selectLayout(layout.id)"
+          >
+            <h3>{{ layout.title }}</h3>
+            <p>{{ layout.description }}</p>
+            <p><strong>Density:</strong> {{ layout.density }}</p>
+            <p><strong>Merch Score:</strong> {{ layout.merchandisingScore }}</p>
+          </button>
+        </div>
+      </article>
+
+      <article *ngIf="currentStep === 3" class="step-card render-step">
+        <h2>Three.js Store Rendering</h2>
+        <p>Render the selected AI layout and open a navigable showroom preview.</p>
+
+        <button (click)="startRender()" [disabled]="renderStatus === 'loading'">
+          {{
+            renderStatus === 'loading'
+              ? 'Rendering...'
+              : renderStatus === 'success'
+                ? 'Regenerate Render'
+                : 'Start Rendering'
+          }}
+        </button>
+
+        <div class="progress-wrap" *ngIf="renderStatus !== 'idle'">
+          <p>{{ renderPhase }}</p>
+          <div class="progress-track">
+            <div class="progress-fill" [style.width.%]="renderProgress"></div>
+          </div>
+          <span>{{ renderProgress }}%</span>
+        </div>
+
+        <div class="scene-frame" *ngIf="renderStatus === 'success'">
+          <app-ai-store-scene></app-ai-store-scene>
+        </div>
+      </article>
+    </main>
+  </section>
+</div>
